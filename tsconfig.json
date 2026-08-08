@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2022",
+    "sourceMap": true,
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": true,
+    // Kept inside outDir so nest-cli's `deleteOutDir` clears the build cache
+    // together with the emitted JS. If it lived at the project root, deleting
+    // dist/ would leave a buildinfo claiming every output is current and the
+    // next `nest build` would exit 0 emitting nothing.
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    "skipLibCheck": true,
+    "strictNullChecks": true,
+    "forceConsistentCasingInFileNames": true,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "noFallthroughCasesInSwitch": false,
+    "esModuleInterop": true
+  },
+  // `prisma/` is deliberately excluded: including it would make the project
+  // root the rootDir and emit to dist/src/. The seed runs through tsx, which
+  // does not need to be in this program.
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

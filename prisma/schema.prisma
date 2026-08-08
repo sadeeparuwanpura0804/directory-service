@@ -1,0 +1,75 @@
+// directory-service — the pre-login lookup. Holds NO orders and NO catalog:
+// just the tenant directory and the device registry (ARCHITECTURE.md).
+// Runs on PostgreSQL. Every field below is a portable scalar, so this datasource
+// block is the only place the engine choice is expressed.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// A tenant. `code` is the Client Code typed on the device at bootstrap.
+model Client {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  name       String
+  backendUrl String
+  /// Where this tenant's WebSocket fan-out lives. Handed to a device at resolve
+  /// time alongside `backendUrl`: the directory is the one place that knows
+  /// where a tenant's services are, so a terminal never hard-codes a host.
+  realtimeUrl String  @default("http://localhost:4200")
+  /// active | suspended  (STATES.md)
+  status     String   @default("active")
+  timezone   String   @default("Europe/London")
+  createdAt  DateTime @default(now())
+
+  devices Device[]
+}
+
+/// A registered terminal. Resolution triplet = clientCode + deviceCode + deviceSecret.
+model Device {
+  id String @id @default(cuid())
+
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  /// The Device Code typed at bootstrap. Unique per client, not globally.
+  code String
+  /// pos | kds | printer
+  type String
+  name String
+  /// active | suspended | revoked   (STATES.md — only `active` resolves)
+  status String @default("active")
+  /// scrypt digest of the device secret; the secret itself is never stored.
+  secretHash String
+  /// KDS devices bind to a station so tickets route correctly.
+  stationId String?
+
+  lastSeenAt   DateTime?
+  registeredAt DateTime  @default(now())
+
+  @@unique([clientId, code])
+}
+
+/// Every resolve attempt, successful or not. Backs the Platform Admin
+/// resolution log (FR-BOOT-10) and gives failures somewhere to be visible,
+/// since the caller only ever sees a generic error.
+model ResolutionLog {
+  id         String   @id @default(cuid())
+  clientCode String
+  deviceCode String
+  /// resolved | unknown_client | client_suspended | unknown_device
+  /// | bad_secret | device_suspended | device_revoked
+  outcome    String
+  clientId   String?
+  deviceId   String?
+  ip         String?
+  at         DateTime @default(now())
+
+  @@index([at])
+  @@index([clientCode, deviceCode])
+}
